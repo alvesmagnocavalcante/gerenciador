@@ -84,7 +84,7 @@ Depois do teste, você pode editar a automação para usar um script real, um re
 
 ## 5. Atualizar o servidor
 
-Ao enviar alterações para a branch `main`, o GitHub Actions testa e publica uma nova imagem `ghcr.io/alvesmagnocavalcante/ongma:latest`. Espere a execução terminar com sucesso na aba **Actions** antes de atualizar a VPS. A primeira publicação precisa deixar o pacote `ongma` público em **GitHub → Packages → ongma → Package settings → Change visibility → Public**. Veja [como publicar uma versão](docs/GUIA_AVANCADO.md#publicar-pelo-github).
+Depois de enviar alterações para a branch `main`, espere o workflow **Test and publish Ongma** terminar com sucesso na aba [Actions](https://github.com/alvesmagnocavalcante/gerenciador/actions). Só então a imagem `latest` terá a atualização.
 
 Depois da publicação, execute **na VPS** estes comandos para atualizar o container criado com `docker run`:
 
@@ -93,7 +93,7 @@ docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
 docker stop ongma
 docker rm ongma
 docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
-docker ps --filter name=ongma
+docker ps --filter "name=^/ongma$"
 ```
 
 O volume `ongma-data` preserva usuários, automações e histórico. Se sua instalação usa outro nome de volume ou a porta local `127.0.0.1:8000:8000`, repita esses valores ao recriar o container. Não remova o volume.

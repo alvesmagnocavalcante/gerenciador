@@ -53,4 +53,16 @@ O agente funciona sem Python. Instale Python 3.12 ou superior no Windows somente
 
 ## Atualizar sem apagar os dados
 
-Para atualizar o servidor mantendo usuários e automações, veja [Atualizar uma instalação com `docker run`](GUIA_AVANCADO.md#atualizar-uma-instalação-com-docker-run). Para apagar tudo e começar de novo, veja [Reinstalar do zero](GUIA_AVANCADO.md#reinstalar-do-zero).
+Depois de enviar as mudanças para a branch `main`, espere o workflow [Test and publish Ongma](https://github.com/alvesmagnocavalcante/gerenciador/actions) terminar com sucesso. Então execute **na VPS**:
+
+```bash
+docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
+docker stop ongma
+docker rm ongma
+docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
+docker ps --filter "name=^/ongma$"
+```
+
+Espere aparecer `healthy` e atualize a página no navegador. O volume `ongma-data` mantém o administrador, as automações e a chave do agente. **Não execute `docker volume rm` para atualizar.** Se usou outra porta ou outro volume na instalação, repita os mesmos valores no `docker run`.
+
+Para apagar tudo e começar de novo, veja [Reinstalar do zero](GUIA_AVANCADO.md#reinstalar-do-zero).

@@ -67,6 +67,7 @@ docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
 docker stop ongma
 docker rm ongma
 docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
+docker ps --filter "name=^/ongma$"
 ```
 
 Se a instalação usava `-p 127.0.0.1:8000:8000`, repita essa opção ao recriar o container. Remover o container não apaga o volume; não remova `ongma-data` se quiser preservar usuários e automações.
