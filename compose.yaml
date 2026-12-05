@@ -1,6 +1,6 @@
 services:
   ongma:
-    image: m4gno/ongma:latest
+    image: ghcr.io/alvesmagnocavalcante/ongma:latest
     container_name: ongma
     restart: unless-stopped
     ports:

@@ -6,7 +6,7 @@ Ongma agenda e executa automações Python, repositórios Git e chamadas HTTP. O
 
 ## 1. Instalar o servidor
 
-A imagem pronta é `m4gno/ongma:latest` no **Docker Hub**. Não é preciso clonar o projeto, instalar Python no servidor ou criar um arquivo `.env`.
+A imagem pronta fica no **GitHub** (`ghcr.io/alvesmagnocavalcante/ongma:latest`). Não é preciso clonar o projeto, instalar Python no servidor ou criar um arquivo `.env`.
 
 Escolha o sistema operacional do **servidor**:
 
@@ -15,7 +15,7 @@ Escolha o sistema operacional do **servidor**:
 Instale o Docker Engine e execute no terminal:
 
 ```bash
-docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data m4gno/ongma:latest
+docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
 ```
 
 ### Windows
@@ -23,10 +23,10 @@ docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v on
 Instale e inicie o Docker Desktop. Execute no PowerShell:
 
 ```powershell
-docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data m4gno/ongma:latest
+docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
 ```
 
-Nos dois sistemas, o Docker baixa a imagem automaticamente do Docker Hub. Verifique se o container está ativo:
+Nos dois sistemas, o Docker baixa a imagem automaticamente do GitHub. Verifique se o container está ativo:
 
 ```text
 docker ps --filter name=ongma
@@ -62,7 +62,7 @@ Para que um agente fora da rede alcance uma VPS **sem proxy reverso**, pare e re
 ```bash
 docker stop ongma
 docker rm ongma
-docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data m4gno/ongma:latest
+docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
 ```
 
 Libere TCP 8000 no firewall da VPS. O agente usará `http://IP-PUBLICO:8000`. HTTP pela internet transmite a senha e a chave de API sem criptografia; uma VPN permite acesso remoto sem expor a porta publicamente.
@@ -89,7 +89,7 @@ Faça estes passos **no computador Windows que executará a automação**. O ser
    ```powershell
    New-Item -ItemType Directory -Force "$env:USERPROFILE\OngmaAgent"
    Set-Location "$env:USERPROFILE\OngmaAgent"
-   Invoke-WebRequest "https://raw.githubusercontent.com/alvesmagnocavalcante/gerenciador/main/agent/ongma-agent.exe" -OutFile "ongma-agent.exe"
+   Invoke-WebRequest "https://github.com/alvesmagnocavalcante/gerenciador/releases/latest/download/ongma-agent.exe" -OutFile "ongma-agent.exe"
    .\ongma-agent.exe -configure
    ```
 
@@ -133,19 +133,21 @@ Depois do teste, você pode editar a automação para usar um script real, um re
 
 ## 5. Atualizar o servidor
 
-As alterações no código só chegam ao servidor depois que uma **nova imagem** `m4gno/ongma:latest` for publicada no Docker Hub. Enviar o código ao GitHub ou executar `git pull` não publica essa imagem. O [guia avançado](docs/GUIA_AVANCADO.md#publicar-uma-nova-versão-no-docker-hub) mostra como publicá-la.
+Ao enviar alterações para a branch `main`, o GitHub Actions testa e publica uma nova imagem `ghcr.io/alvesmagnocavalcante/ongma:latest`. Espere a execução terminar com sucesso na aba **Actions** antes de atualizar a VPS. A primeira publicação precisa deixar o pacote `ongma` público em **GitHub → Packages → ongma → Package settings → Change visibility → Public**. Veja [como publicar uma versão](docs/GUIA_AVANCADO.md#publicar-pelo-github).
 
 Depois da publicação, execute **na VPS** estes comandos para atualizar o container criado com `docker run`:
 
 ```bash
-docker pull m4gno/ongma:latest
+docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
 docker stop ongma
 docker rm ongma
-docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data m4gno/ongma:latest
+docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
 docker ps --filter name=ongma
 ```
 
 O volume `ongma-data` preserva usuários, automações e histórico. Se sua instalação usa outro nome de volume ou a porta local `127.0.0.1:8000:8000`, repita esses valores ao recriar o container. Não remova o volume.
+
+**Chaves e tokens após a atualização:** usando o mesmo volume, a senha do administrador e a `API_KEY` continuam iguais. O agente já configurado pode continuar usando a mesma chave. O token de primeiro acesso só serve para criar o administrador e não é pedido novamente.
 
 ## Próximos passos
 

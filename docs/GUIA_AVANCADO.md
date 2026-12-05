@@ -4,7 +4,7 @@ Este documento reúne procedimentos que não são necessários na instalação p
 
 ## Docker Compose (opcional)
 
-A instalação principal do [README](../README.md) usa a imagem `m4gno/ongma:latest` do Docker Hub com `docker run`. Para usar Docker Compose, baixe `compose.yaml` e execute os comandos **na pasta que contém esse arquivo**. Não use os dois métodos ao mesmo tempo com o container `ongma`.
+A instalação principal do [README](../README.md) usa a imagem `ghcr.io/alvesmagnocavalcante/ongma:latest` do GitHub com `docker run`. Para usar Docker Compose, baixe `compose.yaml` e execute os comandos **na pasta que contém esse arquivo**. Não use os dois métodos ao mesmo tempo com o container `ongma`.
 
 ### Linux
 
@@ -24,7 +24,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/alvesmagnocavalcante/gerenci
 docker compose up -d
 ```
 
-O Compose baixa a imagem do Docker Hub e cria um volume persistente. O `compose.yaml` atual publica a porta `8000` em todas as interfaces. Para atualizar, na mesma pasta, execute `docker compose pull ongma` e `docker compose up -d --force-recreate`. Não use `docker compose down -v` se quiser preservar os dados.
+O Compose baixa a imagem do GitHub e cria um volume persistente. O `compose.yaml` atual publica a porta `8000` em todas as interfaces. Para atualizar, na mesma pasta, execute `docker compose pull ongma` e `docker compose up -d --force-recreate`. Não use `docker compose down -v` se quiser preservar os dados.
 
 Para definir `SECRET_KEY`, `API_KEY` ou `ADMIN_PASSWORD` manualmente, baixe também [.env.example](../.env.example) como `.env` na mesma pasta e preencha os valores antes de iniciar. Sem `.env`, o Ongma gera chaves internas e oferece a tela de primeiro cadastro.
 
@@ -33,10 +33,10 @@ Para definir `SECRET_KEY`, `API_KEY` ou `ADMIN_PASSWORD` manualmente, baixe tamb
 Baixe a imagem nova, remova apenas o container e recrie-o com o **mesmo volume** e a **mesma opção `-p`** usada na instalação:
 
 ```text
-docker pull m4gno/ongma:latest
+docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
 docker stop ongma
 docker rm ongma
-docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data m4gno/ongma:latest
+docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
 ```
 
 Se a instalação expõe a porta na VPS, substitua `-p 127.0.0.1:8000:8000` por `-p 8000:8000`. Remover o container não apaga o volume; não remova `ongma-data` se quiser preservar usuários e automações.
@@ -50,12 +50,13 @@ Se a instalação expõe a porta na VPS, substitua `-p 127.0.0.1:8000:8000` por 
 
 ## Agente em Linux
 
-O agente também funciona em Linux. Instale Go 1.22 ou superior, Python 3.12 ou superior e `uv` no computador que executará as automações. Clone o projeto e compile o agente:
+O agente também funciona em Linux. Instale Python 3.12 ou superior e `uv` no computador que executará as automações. Baixe o programa pronto do GitHub Releases:
 
 ```bash
-git clone https://github.com/alvesmagnocavalcante/gerenciador.git
-cd gerenciador
-go -C agent build -o ongma-agent .
+mkdir -p ~/OngmaAgent
+cd ~/OngmaAgent
+curl -fL https://github.com/alvesmagnocavalcante/gerenciador/releases/latest/download/ongma-agent-linux-amd64 -o ongma-agent
+chmod +x ongma-agent
 ```
 
 Informe a chave de API sem deixá-la no histórico de comandos e inicie o agente:
@@ -67,7 +68,7 @@ export ONGMA_KEY
 export ONGMA_SERVER=http://IP-DO-SERVIDOR:8000
 export ONGMA_WORKER=linux-worker
 export ONGMA_WORKDIR="$HOME/ongma-worker"
-./agent/ongma-agent
+./ongma-agent
 ```
 
 Use `linux-worker` em **Máquina / Worker Alvo** no painel. Instale Git se executar automações de origem Git. O processo precisa continuar ativo para buscar tarefas.
@@ -209,50 +210,30 @@ report_progress(100, "Concluído")
 - Nunca versione `.env`, banco, tokens ou senhas;
 - use um token Git somente de leitura para repositórios privados;
 - não envie `API_KEY` em mensagens ou prints;
-- mantenha o repositório `m4gno/ongma` público no Docker Hub para instalação sem autenticação;
+- mantenha o pacote `ongma` público no GitHub Packages para instalação sem autenticação;
 - execute somente uma instância enquanto o banco for SQLite.
 
-## Publicar uma nova versão no Docker Hub
+## Publicar pelo GitHub
 
-Esta seção é destinada aos mantenedores. Usuários finais precisam apenas executar a imagem publicada.
+Esta seção é destinada aos mantenedores. Usuários finais precisam apenas baixar a imagem e o agente publicados.
 
-1. Execute os testes:
-
-```powershell
-uv run pytest -q
-```
-
-2. Autentique-se e selecione o builder multi-arquitetura:
+1. Envie as alterações para `main`. O workflow [publish-ghcr.yml](../.github/workflows/publish-ghcr.yml) executa os testes e publica `ghcr.io/alvesmagnocavalcante/ongma:latest` automaticamente:
 
 ```powershell
-docker login -u m4gno
-docker buildx use ongma-builder
-docker buildx inspect --bootstrap
+git push origin main
 ```
 
-Se o builder ainda não existir:
+2. Na primeira publicação, abra **GitHub → Packages → ongma → Package settings → Change visibility → Public**. Aguarde a aba **Actions** mostrar a execução concluída com sucesso. Depois, a VPS pode fazer `docker pull` sem login.
 
 ```powershell
-docker buildx create --name ongma-builder --driver docker-container --use
-docker buildx inspect --bootstrap
+docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
 ```
 
-3. Construa e publique AMD64 e ARM64. Ajuste a versão antes de executar:
+3. Para publicar também os executáveis do agente como GitHub Release, crie uma tag de versão e envie-a:
 
 ```powershell
-docker buildx build `
-  --builder ongma-builder `
-  --platform linux/amd64,linux/arm64 `
-  --tag m4gno/ongma:0.1.0 `
-  --tag m4gno/ongma:latest `
-  --push `
-  .
+git tag v0.1.4
+git push origin v0.1.4
 ```
 
-4. Valide o manifesto publicado:
-
-```powershell
-docker buildx imagetools inspect m4gno/ongma:latest
-```
-
-O manifesto deve listar `linux/amd64` e `linux/arm64`. Não publique `latest` antes de validar instalação, setup e persistência com um volume novo.
+Use uma versão ainda não publicada. Quando a execução da tag terminar, o GitHub Release terá `ongma-agent.exe` (Windows), `ongma-agent-linux-amd64` (Linux) e `SHA256SUMS.txt`. O instalador Windows do README usa sempre o executável do Release mais recente.

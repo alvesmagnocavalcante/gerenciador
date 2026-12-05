@@ -1,4 +1,4 @@
-name: Test and publish Ongma image
+name: Test and publish Ongma
 
 on:
   pull_request:
@@ -35,6 +35,15 @@ jobs:
       - name: Run tests
         run: uv run pytest -q -p no:cacheprovider
 
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: agent/go.mod
+
+      - name: Test agent
+        run: go test ./...
+        working-directory: agent
+
   publish:
     if: github.event_name != 'pull_request'
     needs: test
@@ -66,7 +75,7 @@ jobs:
           images: ghcr.io/${{ github.repository_owner }}/ongma
           tags: |
             type=raw,value=edge,enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=latest,enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || startsWith(github.ref, 'refs/tags/v') }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
@@ -84,3 +93,34 @@ jobs:
           cache-to: type=gha,mode=max
           provenance: mode=max
           sbom: true
+
+  release-agent:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: agent/go.mod
+
+      - name: Build Windows and Linux agents
+        shell: bash
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go -C agent build -o ../dist/ongma-agent.exe .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C agent build -o ../dist/ongma-agent-linux-amd64 .
+          cd dist
+          sha256sum ongma-agent.exe ongma-agent-linux-amd64 > SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/ongma-agent.exe dist/ongma-agent-linux-amd64 dist/SHA256SUMS.txt --generate-notes --verify-tag
