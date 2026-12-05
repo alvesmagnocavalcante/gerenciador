@@ -18,6 +18,7 @@ import (
 )
 
 var errSetupCancelled = errors.New("configuração cancelada")
+var errAPIKeyRejected = errors.New("chave de API recusada")
 
 const (
 	agentConfigDirectory       = "Ongma"
@@ -196,7 +197,7 @@ func checkAgentConnection(ctx context.Context, settings agentSettings, client *h
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return errors.New("chave de API recusada; use o valor de API_KEY do servidor")
+		return fmt.Errorf("%w; no servidor Docker, consulte API_KEY com: docker exec ongma python -c \"from app.core.config import settings; print(settings.API_KEY)\". Não use o token de primeiro acesso", errAPIKeyRejected)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("servidor respondeu HTTP %d; confira a URL do gerenciador", resp.StatusCode)
@@ -226,8 +227,11 @@ func promptSetting(reader *bufio.Reader, output io.Writer, label, current string
 
 func configureAgent(reader *bufio.Reader, output io.Writer, settings agentSettings, readKey func() (string, error), check func(agentSettings) error) (agentSettings, error) {
 	fmt.Fprintln(output, "\n=== Configuração do Ongma Agent ===")
-	fmt.Fprintln(output, "Informe a URL usada para acessar o gerenciador (ex.: http://192.168.1.10:8001).")
-	fmt.Fprintln(output, "Use localhost apenas se o gerenciador estiver neste computador.")
+	fmt.Fprintln(output, "1. Use a URL do servidor Ongma (ex.: http://IP-DO-SERVIDOR:8000).")
+	fmt.Fprintln(output, "   Em outro computador, não use localhost.")
+	fmt.Fprintln(output, "2. Use a API_KEY do servidor; ela é diferente do token de primeiro acesso.")
+	fmt.Fprintln(output, "   No servidor Docker: docker exec ongma python -c \"from app.core.config import settings; print(settings.API_KEY)\"")
+	fmt.Fprintln(output, "3. Escolha um nome de worker e uma pasta de trabalho; Enter aceita o valor sugerido.")
 	for {
 		var err error
 		settings.ServerURL, err = promptSetting(reader, output, "URL do servidor", settings.ServerURL)
@@ -265,6 +269,9 @@ func configureAgent(reader *bufio.Reader, output io.Writer, settings agentSettin
 		}
 		if err == nil {
 			return settings, nil
+		}
+		if errors.Is(err, errAPIKeyRejected) {
+			settings.APIKey = ""
 		}
 		fmt.Fprintf(output, "Não foi possível concluir: %v\n", err)
 		retry, err := promptSetting(reader, output, "Tentar novamente? S/n", "S")

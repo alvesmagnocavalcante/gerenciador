@@ -7,7 +7,11 @@
     <div class="pb-4 border-b border-zinc-200 dark:border-zinc-800">
         <a href="/automations" class="text-xs text-sky-600 dark:text-sky-400 hover:underline font-medium">&larr; Voltar para automações</a>
         <h1 class="text-2xl font-bold text-zinc-900 dark:text-white tracking-tight mt-1">Cadastrar Nova Automação</h1>
-        <p class="text-sm text-zinc-500 dark:text-zinc-400">Configure os parâmetros de execução, agendamento, origem do código e máquina alvo.</p>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400">Dê um nome, escolha o que executar e indique onde a automação deve rodar.</p>
+    </div>
+
+    <div class="p-4 rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/30 text-sm text-sky-900 dark:text-sky-100">
+        <strong>Primeiro teste:</strong> informe um nome, mantenha “Script Python Local”, cole <code>print("Agente conectado")</code> em Código Python e escolha <code>local</code> ou o nome configurado no agente em Máquina / Worker Alvo. Os demais campos já têm valores padrão.
     </div>
 
     {% if error %}
@@ -50,9 +54,10 @@
             <!-- Campos Local -->
             <div id="fields_local" class="space-y-4">
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Código Python (Opcional se já existir no servidor)</label>
+                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Código Python</label>
                     <textarea name="local_script_content" rows="6" placeholder="# Código Python a ser executado&#10;print('Olá da Ongma!')"
                         class="mt-1 block w-full font-mono text-xs px-3 py-2 border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white rounded-lg focus:ring-sky-500 focus:border-sky-500"></textarea>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Cole o script aqui. Se você usar um agente remoto, o Ongma enviará esse código a ele.</p>
                 </div>
             </div>
 
@@ -109,7 +114,7 @@
 
         <!-- 3. Agendamento -->
         <div class="bg-white dark:bg-zinc-900 p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-4 transition-colors">
-            <h2 class="text-base font-semibold text-zinc-900 dark:text-white border-b border-zinc-100 dark:border-zinc-800 pb-2">3. Motor de Agendamento</h2>
+            <h2 class="text-base font-semibold text-zinc-900 dark:text-white border-b border-zinc-100 dark:border-zinc-800 pb-2">3. Agendamento (opcional)</h2>
             <div>
                 <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Frequência</label>
                 <select name="trigger_type" id="trigger_type" onchange="toggleTriggerFields()"
@@ -137,11 +142,11 @@
 
         <!-- 4. Configurações de Execução -->
         <div class="bg-white dark:bg-zinc-900 p-6 rounded-xl border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-4 transition-colors">
-            <h2 class="text-base font-semibold text-zinc-900 dark:text-white border-b border-zinc-100 dark:border-zinc-800 pb-2">4. Execução, Máquina Alvo e Tolerância</h2>
+            <h2 class="text-base font-semibold text-zinc-900 dark:text-white border-b border-zinc-100 dark:border-zinc-800 pb-2">4. Onde executar e opções adicionais</h2>
             
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Arquivo Principal de Execução (Entrypoint) *</label>
+                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Arquivo Python principal *</label>
                     <input type="text" name="entrypoint" value="main.py" required placeholder="Ex: main.py, bot.py, app.py, run.py"
                         class="mt-1 block w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white rounded-lg text-sm font-mono focus:ring-sky-500 focus:border-sky-500">
                     <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Arquivo Python executado (padrão: <code class="font-mono text-sky-600 dark:text-sky-400">main.py</code>).</p>
@@ -150,23 +155,23 @@
                     <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Máquina / Worker Alvo (Onde Executar)</label>
                     <input type="text" name="target_worker" value="local" placeholder="local ou nome da máquina (ex: pc-financeiro)"
                         class="mt-1 block w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white rounded-lg text-sm font-mono focus:ring-sky-500 focus:border-sky-500">
-                    <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Use <code class="font-mono text-sky-600 dark:text-sky-400">local</code> para rodar neste servidor ou o nome do <code class="font-mono">ongma-agent.exe</code> remoto.</p>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Deixe <code class="font-mono text-sky-600 dark:text-sky-400">local</code> para rodar no servidor. Para rodar em outro computador, digite exatamente o nome configurado no agente.</p>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Timeout (segundos)</label>
+                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Tempo máximo (segundos)</label>
                     <input type="number" name="timeout_seconds" value="3600" required
                         class="mt-1 block w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white rounded-lg text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Tentativas de Reexecução</label>
+                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Repetir em caso de erro</label>
                     <input type="number" name="max_retries" value="0" min="0" max="5" required
                         class="mt-1 block w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white rounded-lg text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Delay entre Retries (s)</label>
+                    <label class="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase">Espera entre tentativas (segundos)</label>
                     <input type="number" name="retry_delay_seconds" value="10" min="1" required
                         class="mt-1 block w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white rounded-lg text-sm">
                 </div>

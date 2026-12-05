@@ -132,6 +132,9 @@ func TestConnectionCheckReadOnlyAndAuthentication(t *testing.T) {
 			if (err == nil) != tc.ok {
 				t.Fatalf("unexpected check result: %v", err)
 			}
+			if (tc.status == http.StatusUnauthorized || tc.status == http.StatusForbidden) && !errors.Is(err, errAPIKeyRejected) {
+				t.Fatalf("authentication failure was not identified: %v", err)
+			}
 			if err != nil && (strings.Contains(err.Error(), "private response") || strings.Contains(err.Error(), settings.APIKey)) {
 				t.Fatal("check exposed server output or API key")
 			}
@@ -181,6 +184,32 @@ func TestWizardRetriesAndKeepsKeyOutOfOutput(t *testing.T) {
 	}
 	if strings.Contains(output.String(), "secret-never-print") || strings.Contains(output.String(), "test-key") {
 		t.Fatal("wizard printed an API key")
+	}
+}
+
+func TestWizardRejectedKeyMustBeReplaced(t *testing.T) {
+	reader := bufio.NewReader(strings.NewReader("\n\n\nS\n\n\n\n"))
+	var output bytes.Buffer
+	keys := []string{"wrong-key", "correct-key"}
+	reads := 0
+	settings, err := configureAgent(reader, &output, validSettings(),
+		func() (string, error) {
+			key := keys[reads]
+			reads++
+			return key, nil
+		},
+		func(settings agentSettings) error {
+			if settings.APIKey == "wrong-key" {
+				return errAPIKeyRejected
+			}
+			return nil
+		})
+	if err != nil || reads != 2 || settings.APIKey != "correct-key" {
+		t.Fatal("wizard did not require a replacement API key", err)
+	}
+	if strings.Count(output.String(), "Enter mantém a chave atual") != 1 ||
+		strings.Contains(output.String(), "wrong-key") || strings.Contains(output.String(), "correct-key") {
+		t.Fatal("wizard retained or exposed a rejected API key")
 	}
 }
 

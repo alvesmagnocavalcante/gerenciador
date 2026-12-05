@@ -2,6 +2,76 @@
 
 Este documento reúne procedimentos que não são necessários na instalação padrão.
 
+## Docker Compose (opcional)
+
+A instalação principal do [README](../README.md) usa a imagem `m4gno/ongma:latest` do Docker Hub com `docker run`. Para usar Docker Compose, baixe `compose.yaml` e execute os comandos **na pasta que contém esse arquivo**. Não use os dois métodos ao mesmo tempo com o container `ongma`.
+
+### Linux
+
+```bash
+mkdir -p ~/ongma
+cd ~/ongma
+curl -fsSLO https://raw.githubusercontent.com/alvesmagnocavalcante/gerenciador/main/compose.yaml
+docker compose up -d
+```
+
+### Windows (PowerShell)
+
+```powershell
+New-Item -ItemType Directory -Force ongma
+Set-Location ongma
+Invoke-WebRequest https://raw.githubusercontent.com/alvesmagnocavalcante/gerenciador/main/compose.yaml -OutFile compose.yaml
+docker compose up -d
+```
+
+O Compose baixa a imagem do Docker Hub e cria um volume persistente. O `compose.yaml` atual publica a porta `8000` em todas as interfaces. Para atualizar, na mesma pasta, execute `docker compose pull ongma` e `docker compose up -d --force-recreate`. Não use `docker compose down -v` se quiser preservar os dados.
+
+Para definir `SECRET_KEY`, `API_KEY` ou `ADMIN_PASSWORD` manualmente, baixe também [.env.example](../.env.example) como `.env` na mesma pasta e preencha os valores antes de iniciar. Sem `.env`, o Ongma gera chaves internas e oferece a tela de primeiro cadastro.
+
+## Atualizar uma instalação com `docker run`
+
+Baixe a imagem nova, remova apenas o container e recrie-o com o **mesmo volume** e a **mesma opção `-p`** usada na instalação:
+
+```text
+docker pull m4gno/ongma:latest
+docker stop ongma
+docker rm ongma
+docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data m4gno/ongma:latest
+```
+
+Se a instalação expõe a porta na VPS, substitua `-p 127.0.0.1:8000:8000` por `-p 8000:8000`. Remover o container não apaga o volume; não remova `ongma-data` se quiser preservar usuários e automações.
+
+## Problemas comuns
+
+- `Conflict. The container name "/ongma" is already in use`: o container já existe. Para mudar a porta, pare e remova apenas o container e recrie-o com o mesmo volume.
+- `no configuration file provided`: `docker compose` precisa ser executado na pasta que contém `compose.yaml`. Uma instalação feita com `docker run` não usa esse arquivo.
+- Agente não conecta: confirme a URL do servidor, a chave de API, a porta publicada pelo Docker e a regra de firewall da VPS.
+- Arquivo `/app/data/setup-token` inexistente: o primeiro administrador já foi criado ou foi configurado por variáveis de ambiente.
+
+## Agente em Linux
+
+O agente também funciona em Linux. Instale Go 1.22 ou superior, Python 3.12 ou superior e `uv` no computador que executará as automações. Clone o projeto e compile o agente:
+
+```bash
+git clone https://github.com/alvesmagnocavalcante/gerenciador.git
+cd gerenciador
+go -C agent build -o ongma-agent .
+```
+
+Informe a chave de API sem deixá-la no histórico de comandos e inicie o agente:
+
+```bash
+read -rsp 'API_KEY: ' ONGMA_KEY
+echo
+export ONGMA_KEY
+export ONGMA_SERVER=http://IP-DO-SERVIDOR:8000
+export ONGMA_WORKER=linux-worker
+export ONGMA_WORKDIR="$HOME/ongma-worker"
+./agent/ongma-agent
+```
+
+Use `linux-worker` em **Máquina / Worker Alvo** no painel. Instale Git se executar automações de origem Git. O processo precisa continuar ativo para buscar tarefas.
+
 ## WSL 2 em modo `mirrored`: agente remoto não conecta
 
 > **Uso exclusivo:** aplique este procedimento somente quando o servidor Ongma estiver dentro do WSL 2 em modo `mirrored`. Não use em Linux nativo, Windows sem WSL, VM comum ou servidor externo.
@@ -75,3 +145,114 @@ Testes:
 uv run pytest -q
 go test -C agent ./...
 ```
+
+## Configuração principal
+
+| Variável | Padrão | Uso |
+|---|---|---|
+| `SECRET_KEY` | gerada no volume | Assina sessões; uma variável explícita tem precedência. |
+| `API_KEY` | gerada no volume | Autentica a API e o Ongma Agent; uma variável explícita tem precedência. |
+| `SETUP_TOKEN` | arquivo no volume | Autorização opcional do primeiro cadastro gerenciada externamente. |
+| `ADMIN_USERNAME` | `admin` | Usuário administrador inicial. |
+| `ADMIN_PASSWORD` | vazia | Se definida, cria o administrador legado; caso contrário, usa `/setup`. |
+| `TIMEZONE` | `America/Sao_Paulo` | Fuso do agendador e das datas do painel. |
+| `MAX_CONCURRENT_EXECUTIONS` | `5` | Limite de automações locais simultâneas. |
+| `DEFAULT_TIMEOUT_SECONDS` | `3600` | Timeout padrão das automações. |
+
+Consulte [.env.example](.env.example) para as demais opções.
+
+## Modos de execução
+
+O **Ongma Agent é opcional**. Você pode instalar o Ongma e executar suas automações diretamente no servidor onde a plataforma está rodando, sem instalar ou configurar o agente.
+
+- **Execução local (padrão):** selecione `local` em **Máquina / Worker Alvo**. A automação é executada no ambiente do servidor Ongma, inclusive quando ele está em um container Docker.
+- **Execução remota (opcional):** instale o Ongma Agent apenas se precisar executar automações em outra máquina, com acesso aos recursos daquele computador.
+
+> Em instalações Docker, a execução `local` ocorre **dentro do container**, não diretamente no sistema operacional do computador hospedeiro. Para acessar arquivos, dispositivos ou programas externos ao container, configure o ambiente adequadamente ou utilize o agente remoto.
+
+## Mostrar etapas e progresso
+
+### Etapas com RunTrail
+
+```python
+from runtrail import step
+
+@step("Gerando relatório")
+def gerar_relatorio():
+    ...
+```
+
+O `runtrail` é fornecido pelo Ongma. Não o adicione ao `requirements.txt`.
+
+### Progresso percentual
+
+```python
+import json
+
+
+def report_progress(percent: int, message: str) -> None:
+    print(
+        "PYAUTO_PROGRESS:" + json.dumps(
+            {"percent": percent, "message": message},
+            ensure_ascii=False,
+        ),
+        flush=True,
+    )
+
+report_progress(25, "Baixando arquivos")
+report_progress(70, "Processando dados")
+report_progress(100, "Concluído")
+```
+
+## Observações de segurança
+
+- Nunca versione `.env`, banco, tokens ou senhas;
+- use um token Git somente de leitura para repositórios privados;
+- não envie `API_KEY` em mensagens ou prints;
+- mantenha o repositório `m4gno/ongma` público no Docker Hub para instalação sem autenticação;
+- execute somente uma instância enquanto o banco for SQLite.
+
+## Publicar uma nova versão no Docker Hub
+
+Esta seção é destinada aos mantenedores. Usuários finais precisam apenas executar a imagem publicada.
+
+1. Execute os testes:
+
+```powershell
+uv run pytest -q
+```
+
+2. Autentique-se e selecione o builder multi-arquitetura:
+
+```powershell
+docker login -u m4gno
+docker buildx use ongma-builder
+docker buildx inspect --bootstrap
+```
+
+Se o builder ainda não existir:
+
+```powershell
+docker buildx create --name ongma-builder --driver docker-container --use
+docker buildx inspect --bootstrap
+```
+
+3. Construa e publique AMD64 e ARM64. Ajuste a versão antes de executar:
+
+```powershell
+docker buildx build `
+  --builder ongma-builder `
+  --platform linux/amd64,linux/arm64 `
+  --tag m4gno/ongma:0.1.0 `
+  --tag m4gno/ongma:latest `
+  --push `
+  .
+```
+
+4. Valide o manifesto publicado:
+
+```powershell
+docker buildx imagetools inspect m4gno/ongma:latest
+```
+
+O manifesto deve listar `linux/amd64` e `linux/arm64`. Não publique `latest` antes de validar instalação, setup e persistência com um volume novo.
