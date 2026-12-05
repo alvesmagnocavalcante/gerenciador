@@ -2,6 +2,36 @@
 
 Este documento reúne procedimentos que não são necessários na instalação padrão.
 
+Para a instalação direta que usamos no Lightsail e no Windows, siga o [guia rápido](INSTALACAO_RAPIDA.md).
+
+## Reinstalar do zero
+
+**Isto apaga usuários, automações, histórico e chaves da instalação antiga.** Primeiro confira o volume usado pelo container:
+
+```bash
+docker inspect ongma --format '{{range .Mounts}}{{.Name}} -> {{.Destination}}{{println}}{{end}}'
+```
+
+Se a saída mostrar `ongma-data -> /app/data`, remova apenas esse container e volume:
+
+```bash
+docker stop ongma
+docker rm ongma
+docker volume rm ongma-data
+```
+
+Depois siga o [passo 1 do guia rápido](INSTALACAO_RAPIDA.md#1-instalar-o-servidor). Se o volume tiver outro nome, confira-o antes de apagar; não use `docker system prune` para esta tarefa.
+
+## Primeiro acesso por SSH
+
+Para deixar a porta acessível apenas na VPS, crie o container com `-p 127.0.0.1:8000:8000` no lugar de `-p 8000:8000`. No seu computador, abra o túnel e acesse `http://localhost:8000`:
+
+```bash
+ssh -L 8000:127.0.0.1:8000 USUARIO@IP-DA-VPS
+```
+
+Nesse modo, um agente fora da VPS precisa de VPN ou outro caminho privado até o servidor.
+
 ## Docker Compose (opcional)
 
 A instalação principal do [README](../README.md) usa a imagem `ghcr.io/alvesmagnocavalcante/ongma:latest` do GitHub com `docker run`. Para usar Docker Compose, baixe `compose.yaml` e execute os comandos **na pasta que contém esse arquivo**. Não use os dois métodos ao mesmo tempo com o container `ongma`.
@@ -36,10 +66,10 @@ Baixe a imagem nova, remova apenas o container e recrie-o com o **mesmo volume**
 docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
 docker stop ongma
 docker rm ongma
-docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
+docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
 ```
 
-Se a instalação expõe a porta na VPS, substitua `-p 127.0.0.1:8000:8000` por `-p 8000:8000`. Remover o container não apaga o volume; não remova `ongma-data` se quiser preservar usuários e automações.
+Se a instalação usava `-p 127.0.0.1:8000:8000`, repita essa opção ao recriar o container. Remover o container não apaga o volume; não remova `ongma-data` se quiser preservar usuários e automações.
 
 ## Problemas comuns
 
@@ -50,7 +80,7 @@ Se a instalação expõe a porta na VPS, substitua `-p 127.0.0.1:8000:8000` por 
 
 ## Agente em Linux
 
-O agente também funciona em Linux. Instale Python 3.12 ou superior e `uv` no computador que executará as automações. Baixe o programa pronto do GitHub Releases:
+O agente também funciona em Linux. Baixe o programa pronto do GitHub Releases. Para executar scripts Python, instale Python 3.12 ou superior; `uv` é opcional. Para automações HTTP, o agente funciona sem Python.
 
 ```bash
 mkdir -p ~/OngmaAgent
@@ -232,8 +262,8 @@ docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
 3. Para publicar também os executáveis do agente como GitHub Release, crie uma tag de versão e envie-a:
 
 ```powershell
-git tag v0.1.4
-git push origin v0.1.4
+git tag v0.1.5
+git push origin v0.1.5
 ```
 
 Use uma versão ainda não publicada. Quando a execução da tag terminar, o GitHub Release terá `ongma-agent.exe` (Windows), `ongma-agent-linux-amd64` (Linux) e `SHA256SUMS.txt`. O instalador Windows do README usa sempre o executável do Release mais recente.

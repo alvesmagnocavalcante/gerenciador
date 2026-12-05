@@ -2,74 +2,35 @@
 
 Ongma agenda e executa automações Python, repositórios Git e chamadas HTTP. O servidor roda em Docker; o agente é opcional e executa tarefas em outro computador.
 
-**Já instalou o Ongma e o container aparece como `healthy`?** Vá direto para **2. Criar o administrador**. Se já consegue entrar no painel, vá para **3. Configurar o agente**.
+O caminho abaixo é o que usamos na VPS Lightsail. O agente Windows é opcional: instale-o apenas se quiser executar automações nesse computador.
 
 ## 1. Instalar o servidor
 
-A imagem pronta fica no **GitHub** (`ghcr.io/alvesmagnocavalcante/ongma:latest`). Não é preciso clonar o projeto, instalar Python no servidor ou criar um arquivo `.env`.
-
-Escolha o sistema operacional do **servidor**:
-
-### Linux
-
-Instale o Docker Engine e execute no terminal:
-
-```bash
-docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
-```
-
-### Windows
-
-Instale e inicie o Docker Desktop. Execute no PowerShell:
-
-```powershell
-docker run -d --name ongma -p 127.0.0.1:8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
-```
-
-Nos dois sistemas, o Docker baixa a imagem automaticamente do GitHub. Verifique se o container está ativo:
+Instale Docker Engine no Linux/Lightsail ou Docker Desktop no Windows. No terminal da máquina que será o **servidor**, execute os mesmos comandos nos dois sistemas:
 
 ```text
-docker ps --filter name=ongma
+docker pull ghcr.io/alvesmagnocavalcante/ongma:latest
+docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
+docker ps --filter "name=^/ongma$"
 ```
 
-Os comandos acima deixam a porta 8000 acessível apenas no próprio servidor. Os dados ficam no volume `ongma-data` e sobrevivem à remoção do container.
+Espere a coluna `STATUS` mostrar `healthy`. Não é preciso clonar o projeto nem criar um arquivo `.env`. O volume `ongma-data` guarda os dados mesmo quando o container é recriado. Se já existe um container chamado `ongma`, veja [reinstalação](docs/GUIA_AVANCADO.md#reinstalar-do-zero).
 
 ## 2. Criar o administrador
 
-Na máquina do servidor, leia o token de primeiro acesso:
+No terminal do **servidor**, leia o token de configuração:
 
 ```text
 docker exec ongma cat /app/data/setup-token
 ```
 
-Abra `http://localhost:8000`, informe o token e crie o usuário administrador. O Ongma remove o token após o cadastro. Se o arquivo não existir, a instalação já foi configurada.
+No navegador, abra `http://IP-PUBLICO-DA-VPS:8000` (ou `http://localhost:8000` se estiver no próprio servidor). Cole o token e crie seu usuário e senha. Na Lightsail, libere a porta **TCP 8000** no firewall da instância se a página não abrir. O token de configuração serve somente para esse cadastro; não o envie a outras pessoas.
 
-| Código | Para que serve |
-|---|---|
-| **Token de primeiro acesso** | Criar o administrador uma única vez. |
-| **Chave de API (`API_KEY`)** | Conectar o agente ao Ongma. É outra chave. |
+O acesso por HTTP na internet transmite senha e chave de API sem criptografia. Para restringir o acesso, use uma VPN ou um [túnel SSH](docs/GUIA_AVANCADO.md#primeiro-acesso-por-ssh).
 
-Se o servidor estiver em uma VPS, `localhost` no seu computador não aponta para a VPS. Para fazer o primeiro cadastro sem abrir a porta ao público, use um túnel SSH no seu computador e depois abra `http://localhost:8000`:
+## 3. Configurar o agente no Windows (opcional)
 
-```text
-ssh -L 8000:127.0.0.1:8000 USUARIO@IP-DA-VPS
-```
-
-### Acesso de outra rede
-
-Para que um agente fora da rede alcance uma VPS **sem proxy reverso**, pare e recrie o container usando o mesmo volume e publicando a porta:
-
-```bash
-docker stop ongma
-docker rm ongma
-docker run -d --name ongma -p 8000:8000 --restart unless-stopped -v ongma-data:/app/data ghcr.io/alvesmagnocavalcante/ongma:latest
-```
-
-Libere TCP 8000 no firewall da VPS. O agente usará `http://IP-PUBLICO:8000`. HTTP pela internet transmite a senha e a chave de API sem criptografia; uma VPN permite acesso remoto sem expor a porta publicamente.
-
-## 3. Configurar o agente (Windows)
-
-Faça estes passos **no computador Windows que executará a automação**. O servidor Ongma continua na máquina onde foi instalado. Se o agente também for Linux, use o [passo a passo Linux](docs/GUIA_AVANCADO.md#agente-em-linux).
+Faça estes passos **no computador Windows que executará a automação**. O servidor continua na VPS. Para instalar o agente em Linux, veja o [guia avançado](docs/GUIA_AVANCADO.md#agente-em-linux).
 
 1. **No servidor**, copie a chave de API em uso. Ela é diferente do token de primeiro acesso:
 
@@ -77,14 +38,7 @@ Faça estes passos **no computador Windows que executará a automação**. O ser
    docker exec ongma python -c "from app.core.config import settings; print(settings.API_KEY)"
    ```
 
-2. **No Windows**, abra o PowerShell e instale Python e `uv`:
-
-   ```powershell
-   winget install --id Python.Python.3.12 -e
-   winget install --id astral-sh.uv -e
-   ```
-
-3. **No mesmo PowerShell**, crie uma pasta para o agente e baixe o programa:
+2. **No Windows**, abra o PowerShell e execute:
 
    ```powershell
    New-Item -ItemType Directory -Force "$env:USERPROFILE\OngmaAgent"
@@ -93,28 +47,25 @@ Faça estes passos **no computador Windows que executará a automação**. O ser
    .\ongma-agent.exe -configure
    ```
 
-   O arquivo ficará em `C:\Users\SEU_USUARIO\OngmaAgent\ongma-agent.exe`.
+   O arquivo ficará em `C:\Users\SEU_USUARIO\OngmaAgent\ongma-agent.exe`. O programa vem do [GitHub Releases](https://github.com/alvesmagnocavalcante/gerenciador/releases/latest).
 
-4. **Responda ao assistente**:
+3. **Responda ao assistente:** informe `http://IP-PUBLICO-DA-VPS:8000` e cole a chave de API do passo 1. Para nome da máquina/worker e pasta de trabalho, pode pressionar **Enter**. Use esse mesmo nome de worker ao criar uma automação no painel. A chave de API é diferente do token de configuração.
 
-   | Pergunta | O que informar |
-   |---|---|
-   | URL do servidor | Endereço do servidor Ongma acessível no Windows, como `http://IP-PUBLICO:8000`. Não use `localhost` se estiver em outra máquina. |
-   | Chave de API | Cole a chave copiada no passo 1. A digitação fica oculta. |
-   | Nome da máquina/worker | Pressione Enter para usar o nome sugerido ou digite um nome simples, como `pc-financeiro`. |
-   | Pasta de trabalho | Pressione Enter para aceitar a pasta sugerida. |
-
-   Se aparecer **“chave de API recusada”**, use a chave do passo 1 e tente novamente. Não use o token de primeiro acesso.
-
-5. **Inicie o agente** na pasta `OngmaAgent`:
+4. **Inicie o agente** na pasta `OngmaAgent`:
 
    ```powershell
    .\ongma-agent.exe
    ```
 
-   Deixe essa janela aberta. No painel Ongma, use exatamente o mesmo nome em **Máquina / Worker Alvo**. O agente se conecta ao servidor; não é preciso abrir uma porta no computador Windows.
+   Deixe essa janela aberta. O agente se conecta ao servidor; não é preciso abrir uma porta no Windows.
 
-Se a automação usa um repositório Git, instale Git no Windows com `winget install --id Git.Git -e`. Para executar no próprio servidor, selecione `local` no painel; o agente não é necessário.
+O `ongma-agent.exe` funciona sem Python. **Para executar scripts Python no Windows**, inclusive o teste abaixo, instale Python antes de iniciar a automação:
+
+```powershell
+winget install --id Python.Python.3.12 -e
+```
+
+O `uv` é opcional: acelera a criação do ambiente e a instalação de dependências. Sem ele, o agente usa `python` e `pip`. Para instalá-lo, execute `winget install --id astral-sh.uv -e`. Para automações HTTP, Python e `uv` não são necessários. Se a automação usa um repositório Git, instale Git com `winget install --id Git.Git -e`. Para executar no próprio servidor, selecione `local` no painel; o agente não é necessário.
 
 ## 4. Fazer o primeiro teste
 
@@ -151,7 +102,7 @@ O volume `ongma-data` preserva usuários, automações e histórico. Se sua inst
 
 ## Próximos passos
 
-Para usar Docker Compose, instalar o agente Linux ou consultar problemas comuns, veja o [guia avançado](docs/GUIA_AVANCADO.md).
+Para repetir só os comandos da instalação, veja o [guia rápido](docs/INSTALACAO_RAPIDA.md). Para Docker Compose, agente Linux ou problemas comuns, veja o [guia avançado](docs/GUIA_AVANCADO.md).
 
 ## Licença
 
