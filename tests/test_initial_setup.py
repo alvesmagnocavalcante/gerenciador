@@ -39,9 +39,12 @@ def test_internal_credentials_are_generated_and_persisted(artifact_tmp_path):
 
 
 def test_invalid_persisted_credentials_fail_closed(artifact_tmp_path):
-    (artifact_tmp_path / "internal-credentials.json").write_text(
+    credentials_path = artifact_tmp_path / "internal-credentials.json"
+    credentials_path.write_text(
         '{"secret_key":"short"}', encoding="utf-8"
     )
+    if os.name == "posix":
+        credentials_path.chmod(0o600)
     with pytest.raises(RuntimeError, match="Credenciais internas"):
         load_or_create_internal_credentials(artifact_tmp_path)
 
